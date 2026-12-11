@@ -157,11 +157,24 @@ documentsRouter.delete('/:id', async (req, res, next) => {
     const docId = req.params.id;
 
     const deleted = await withTransaction(async (client) => {
-      const result = await client.query<{ id: string; file_path: string }>(
-        'DELETE FROM documents WHERE id = $1 AND user_id = $2 RETURNING id, file_path',
+      const result = await client.query<{ id: string; filename: string; file_path: string }>(
+        'DELETE FROM documents WHERE id = $1 AND user_id = $2 RETURNING id, filename, file_path',
         [docId, userId]
       );
-      return result.rows[0] ?? null;
+      const row = result.rows[0] ?? null;
+      if (row) {
+        const remaining = await client.query(
+          'SELECT 1 FROM documents WHERE user_id = $1 AND filename = $2 LIMIT 1',
+          [userId, row.filename]
+        );
+        if (remaining.rowCount === 0) {
+          await client.query(
+            'DELETE FROM chat_messages WHERE user_id = $1 AND document_name = $2',
+            [userId, row.filename]
+          );
+        }
+      }
+      return row;
     });
 
     if (!deleted) {

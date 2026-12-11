@@ -1,7 +1,13 @@
+import path from 'node:path';
 import type { Config } from 'tailwindcss';
 
+const contentGlob = path
+  .join(import.meta.dirname, 'src/**/*.{js,ts,jsx,tsx,mdx}')
+  .replace(/\\/g, '/');
+
 const config: Config = {
-  content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
+  darkMode: 'class',
+  content: [contentGlob],
   theme: {
     extend: {
       keyframes: {

@@ -33,6 +33,11 @@ export const DONT_KNOW_ANSWER =
 
 const EMBEDDING_MODEL = 'gemini-embedding-001';
 const CHAT_MODEL = process.env.GEMINI_CHAT_MODEL ?? 'gemini-3.5-flash-lite';
+const FALLBACK_CHAT_MODELS = [
+  CHAT_MODEL,
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+].filter((m, idx, arr) => arr.indexOf(m) === idx);
 const EMBEDDING_DIMENSIONS = 768;
 const EMBED_BATCH_SIZE = 20;
 
@@ -112,9 +117,9 @@ export class GeminiProvider implements AIProvider {
 
     const prompt = `<document_context>\n${contextXml}\n</document_context>\n\nUser Question: ${question}`;
 
-    const response = await withRetry(() =>
+    const response = await withModelFallback(FALLBACK_CHAT_MODELS, (model) =>
       this.client.models.generateContent({
-        model: CHAT_MODEL,
+        model,
         contents: prompt,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
@@ -182,6 +187,29 @@ export class GeminiProvider implements AIProvider {
       citations: verifiedCitations,
     };
   }
+}
+
+async function withModelFallback<T>(
+  models: string[],
+  fn: (model: string) => Promise<T>
+): Promise<T> {
+  let lastErr: unknown;
+  for (const model of models) {
+    try {
+      return await withRetry(() => fn(model), 2);
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const retryable =
+        msg.includes('503') ||
+        msg.includes('429') ||
+        msg.includes('404') ||
+        msg.includes('UNAVAILABLE') ||
+        msg.includes('NOT_FOUND');
+      if (!retryable) throw err;
+    }
+  }
+  throw lastErr;
 }
 
 async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {

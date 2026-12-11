@@ -47,3 +47,65 @@ CREATE INDEX IF NOT EXISTS idx_chunks_user_id
 
 CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw
   ON document_chunks USING hnsw (embedding vector_cosine_ops);
+
+CREATE TABLE IF NOT EXISTS otp_codes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL,
+  code TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_email_purpose
+  ON otp_codes (email, purpose, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  document_name TEXT,
+  role          TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  text          TEXT NOT NULL,
+  citations     JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS document_name TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_user_created
+  ON chat_messages (user_id, created_at ASC);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_user_doc_created
+  ON chat_messages (user_id, document_name, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS otp_codes (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email       TEXT NOT NULL,
+  purpose     TEXT NOT NULL CHECK (purpose IN ('signup', 'login', 'reset_password')),
+  code_hash   TEXT NOT NULL,
+  attempts    INT NOT NULL DEFAULT 0,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_email_purpose
+  ON otp_codes (email, purpose, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  document_name TEXT,
+  role          TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  text          TEXT NOT NULL,
+  citations     JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS document_name TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_user_created
+  ON chat_messages (user_id, created_at ASC);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_user_doc_created
+  ON chat_messages (user_id, document_name, created_at ASC);

@@ -12,12 +12,18 @@ export default function HomePage() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
+  const [selectedDocName, setSelectedDocName] = useState<string | null>(null);
 
   const loadDocuments = useCallback(async () => {
     setLoadingDocs(true);
     try {
       const res = await api.listDocuments();
       setDocuments(res.documents);
+      const active = res.documents.filter((d) => d.is_active);
+      setSelectedDocName((prev) => {
+        if (prev && active.some((d) => d.filename === prev)) return prev;
+        return active[0]?.filename ?? null;
+      });
     } catch {
       setDocuments([]);
     } finally {
@@ -46,8 +52,8 @@ export default function HomePage() {
 
   if (checkingAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950">
-        <Loader2 className="h-7 w-7 animate-spin text-indigo-400" />
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-neutral-950">
+        <Loader2 className="h-7 w-7 animate-spin text-black dark:text-white" />
       </div>
     );
   }
@@ -69,14 +75,20 @@ export default function HomePage() {
         user={user}
         documents={documents}
         loading={loadingDocs}
+        selectedDocName={selectedDocName}
+        onSelectDoc={setSelectedDocName}
         onRefresh={loadDocuments}
         onLogout={() => {
           setStoredToken(null);
           setUser(null);
           setDocuments([]);
+          setSelectedDocName(null);
         }}
       />
-      <ChatPanel hasActiveDocs={documents.some((d) => d.is_active)} />
+      <ChatPanel
+        hasActiveDocs={documents.some((d) => d.is_active)}
+        selectedDocName={selectedDocName}
+      />
     </div>
   );
 }

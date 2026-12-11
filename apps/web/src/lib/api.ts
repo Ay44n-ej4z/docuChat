@@ -41,6 +41,14 @@ export interface ChatResponse {
   citations: Citation[];
 }
 
+export interface ChatHistoryMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  citations: Citation[];
+  created_at: string;
+}
+
 export function getStoredToken(): string | null {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem(TOKEN_KEY);
@@ -74,16 +82,34 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  signup: (email: string, password: string) =>
+  sendSignupOtp: (email: string) =>
+    request<{ ok: boolean; message: string; devOtp?: string }>('/api/auth/send-signup-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  signup: (email: string, password: string, otp?: string) =>
     request<{ token: string; user: User }>('/api/auth/signup', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(otp ? { otp } : {}) }),
     }),
 
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    }),
+
+  forgotPassword: (email: string) =>
+    request<{ ok: boolean; message: string; devOtp?: string }>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (email: string, otp: string, newPassword: string) =>
+    request<{ ok: boolean; message: string }>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp, newPassword }),
     }),
 
   me: () => request<{ user: User }>('/api/auth/me'),
@@ -107,9 +133,24 @@ export const api = {
       method: 'DELETE',
     }),
 
-  askQuestion: (question: string) =>
+  askQuestion: (question: string, documentName?: string | null) =>
     request<ChatResponse>('/api/chat', {
       method: 'POST',
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({
+        question,
+        ...(documentName ? { documentName } : {}),
+      }),
     }),
+
+  getChatHistory: (documentName?: string | null) => {
+    const qs = documentName ? `?documentName=${encodeURIComponent(documentName)}` : '';
+    return request<{ messages: ChatHistoryMessage[] }>(`/api/chat/history${qs}`);
+  },
+
+  clearChatHistory: (documentName?: string | null) => {
+    const qs = documentName ? `?documentName=${encodeURIComponent(documentName)}` : '';
+    return request<{ cleared: boolean }>(`/api/chat/history${qs}`, {
+      method: 'DELETE',
+    });
+  },
 };

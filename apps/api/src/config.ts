@@ -23,4 +23,7 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:3201',
   similarityThreshold: Number(process.env.SIMILARITY_THRESHOLD ?? 0.42),
   maxFileSizeBytes: 25 * 1024 * 1024,
+  smtpUser: process.env.SMTP_USER ?? '',
+  smtpPass: process.env.SMTP_PASS ?? '',
+  smtpFrom: process.env.SMTP_FROM ?? process.env.SMTP_USER ?? '',
 };
