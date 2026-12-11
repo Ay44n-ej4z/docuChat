@@ -1,0 +1,19 @@
+# Replace your-domain.example.com with your EC2 domain (or :80 for IP-only HTTP)
+# On EC2, run Caddy on the host or as a container pointing to web:3000 and api:4000.
+# Caddy automatically provisions and renews Let's Encrypt TLS certificates.
+
+{$DOMAIN:localhost} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy api:3500
+	}
+
+	handle /health {
+		reverse_proxy api:3500
+	}
+
+	handle {
+		reverse_proxy web:3201
+	}
+}
